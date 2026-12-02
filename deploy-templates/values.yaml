@@ -1,0 +1,103 @@
+global:
+  deploymentMode: null
+  deploymentStrategy: Recreate
+  imagePullSecrets: []
+
+clusterName: ""
+
+container:
+  extraEnvVars: ""
+  extraVolumeMounts: ""
+  extraVolumes: ""
+  httpHealthCheckPath: /geoserver/index.html
+  # -- JVM and GeoServer startup options
+  javaOpts: ""
+  livenessProbe: |
+    httpGet:
+      path: {{ .Values.container.httpHealthCheckPath }}
+      port: {{ .Values.container.port }}
+    failureThreshold: 10
+    initialDelaySeconds: 60
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 5
+  port: 8080
+  portName: http
+  readinessProbe: |
+    httpGet:
+      path: {{ .Values.container.httpHealthCheckPath }}
+      port: {{ .Values.container.port }}
+    failureThreshold: 30
+    initialDelaySeconds: 40
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 1
+  resources:
+    limits: {}
+    requests: {}
+  securityContext: {}
+
+dnsWildcard: ""
+
+eso:
+  enabled: true
+  secretStore:
+    kind: ClusterSecretStore
+    name: vault
+
+fullnameOverride: ""
+
+image:
+  pullPolicy: IfNotPresent
+  registry: docker.io
+  repo: kartoza/geoserver
+  version: 2.28.4
+
+imagePullSecrets: []
+
+ingress:
+  enabled: true
+  ingressClassName: ""
+
+istio:
+  sidecar:
+    enabled: true
+    requestsLimitsEnabled: true
+    resources:
+      limits: {}
+      requests: {}
+
+keycloak:
+  certificatesEndpoint: /protocol/openid-connect/certs
+  realms:
+    officerPortal: officer-portal
+  url: ""
+
+nameOverride: ""
+
+officerPortal:
+  # -- Officer portal hostname used for GEOSERVER_CSRF_WHITELIST
+  hostname: ""
+
+podSecurityContext:
+  runAsUser: 0
+
+secret:
+  name: geo-server-admin-secret
+  vaultPath: geoserver/credentials
+
+service:
+  port: 8080
+  portName: http
+  type: ClusterIP
+
+serviceAccount:
+  create: true
+  name: geoserver
+
+volume:
+  enabled: true
+  mountPath: /data
+  readOnly: false
+  storageClass: ""
+  storageSize: 8Gi

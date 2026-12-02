@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "geoserver.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "geoserver.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "geoserver.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: {{ .Values.global.deploymentStrategy | default "Recreate" }}
+  template:
+    metadata:
+      labels:
+        collect.logs: "plain-text"
+        {{- include "geoserver.labels" . | nindent 8 }}
+      annotations:
+        {{- if .Values.istio.sidecar.enabled }}
+        sidecar.istio.io/inject: "true"
+        {{- if .Values.istio.sidecar.requestsLimitsEnabled }}
+        {{- include "geoserver.istioResources" . | nindent 8 }}
+        {{- else }}
+        inject.istio.io/templates: "sidecar,emptyRequestsLimits"
+        {{- end }}
+        {{- end }}
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "geoserver.serviceAccountName" . }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ include "geoserver.name" . }}
+          image: "{{ .Values.image.registry }}/{{ .Values.image.repo }}:{{ .Values.image.version }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: {{ .Values.container.portName }}
+              containerPort: {{ .Values.container.port }}
+              protocol: TCP
+          env:
+            {{- with .Values.container.extraEnvVars }}
+              {{- tpl . $ | nindent 12 }}
+            {{- end }}
+            - name: ALLOW_ENV_PARAMETRIZATION
+              value: "true"
+            {{- if .Values.volume.enabled }}
+            - name: GEOSERVER_DATA_DIR
+              value: {{ .Values.volume.mountPath | quote }}
+            {{- end }}
+            - name: GEOSERVER_ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secret.name }}
+                  key: username
+            - name: GEOSERVER_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secret.name }}
+                  key: password
+            - name: TIMEZONE
+              value: "UTC"
+            - name: PROXY_BASE_URL
+              value: {{ printf "https://%s/geoserver" (include "geoserver.hostname" .) | quote }}
+            - name: GEOSERVER_CSRF_WHITELIST
+              value: {{ printf "%s,%s" .Values.officerPortal.hostname (include "geoserver.hostname" .) | quote }}
+            - name: ADDITIONAL_JAVA_STARTUP_OPTIONS
+              value: {{ .Values.container.javaOpts | quote }}
+          {{- with .Values.container.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.container.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          livenessProbe:
+            {{- tpl .Values.container.livenessProbe . | nindent 12 }}
+          readinessProbe:
+            {{- tpl .Values.container.readinessProbe . | nindent 12 }}
+          {{- if or .Values.volume.enabled .Values.container.extraVolumeMounts }}
+          volumeMounts:
+            {{- if .Values.volume.enabled }}
+            - name: {{ include "geoserver.volumeName" . }}
+              mountPath: {{ .Values.volume.mountPath }}
+              readOnly: {{ .Values.volume.readOnly }}
+            {{- end }}
+            {{- with .Values.container.extraVolumeMounts }}
+            {{- tpl . $ | nindent 12 }}
+            {{- end }}
+          {{- end }}
+      {{- if or .Values.volume.enabled .Values.container.extraVolumes }}
+      volumes:
+        {{- if .Values.volume.enabled }}
+        - name: {{ include "geoserver.volumeName" . }}
+          persistentVolumeClaim:
+            claimName: {{ include "geoserver.volumeName" . }}
+        {{- end }}
+        {{- with .Values.container.extraVolumes }}
+        {{- tpl . $ | nindent 8 }}
+        {{- end }}
+      {{- end }}

@@ -1,0 +1,19 @@
+{{- if .Values.volume.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "geoserver.volumeName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "geoserver.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.volume.storageSize }}
+  {{- if .Values.volume.storageClass }}
+  storageClassName: {{ .Values.volume.storageClass }}
+  {{- end }}
+  volumeMode: Filesystem
+{{- end }}

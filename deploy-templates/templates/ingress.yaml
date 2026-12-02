@@ -1,0 +1,24 @@
+{{- if and .Values.ingress.enabled (eq (.Values.global.deploymentMode | default "") "development") }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "geoserver.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "geoserver.labels" . | nindent 4 }}
+spec:
+  {{- if .Values.ingress.ingressClassName }}
+  ingressClassName: {{ .Values.ingress.ingressClassName }}
+  {{- end }}
+  rules:
+    - host: {{ include "geoserver.hostname" . }}
+      http:
+        paths:
+          - path: /geoserver
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "geoserver.name" . }}
+                port:
+                  number: {{ .Values.service.port }}
+{{- end }}

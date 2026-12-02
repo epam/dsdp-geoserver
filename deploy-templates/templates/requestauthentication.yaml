@@ -1,0 +1,17 @@
+apiVersion: security.istio.io/v1beta1
+kind: RequestAuthentication
+metadata:
+  name: {{ include "geoserver.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "geoserver.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "geoserver.selectorLabels" . | nindent 6 }}
+  jwtRules:
+    - forwardOriginalToken: true
+      fromHeaders:
+        - name: X-Access-Token
+      issuer: {{ include "issuer.officer-portal" . }}
+      jwksUri: {{ include "jwksUri.officer-portal" . }}
